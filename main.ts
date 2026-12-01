@@ -184,9 +184,13 @@ function onBatch(state: BarsState, batch: Batch): OrderInput[] {
   if (equityUsd > s.peakEquityUsd) s.peakEquityUsd = equityUsd;
   const drawdown = (s.peakEquityUsd - equityUsd) / s.peakEquityUsd;
 
-  // Drawdown guard: flatten everything at once.
-  if (s.exitMode === 'none' && drawdown > MAX_DD && s.heldQty > 0n) {
+  // Drawdown guard: flatten everything at once, interrupting any bank/end
+  // exit already in progress (its remaining pieces are discarded).
+  if (drawdown > MAX_DD && s.heldQty > 0n && s.exitMode !== 'flat') {
     s.exitMode = 'flat';
+    s.exitRemaining = 0n;
+    s.exitSent = 0;
+    s.exitTotal = 0;
     s.twapIndex = TWAP_PIECES;
     return [
       {
